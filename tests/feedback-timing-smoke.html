@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Focused success timing checks</title>
+<pre id="results">Running…</pre>
+<iframe id="lab" src="../index.html" width="1200" height="900" title="Lab under test"></iframe>
+<script>
+'use strict';
+const checks=[],timings=[],errors=[],sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const assert=(value,label)=>{if(!value)throw Error(label);checks.push(label);};
+document.getElementById('lab').onload=async function(){
+ try{
+  const w=this.contentWindow,d=w.document,F=w.LabFeedback,E=w.LabExperiments;
+  w.addEventListener('error',event=>errors.push(event.message));
+  const el=id=>d.getElementById(id),click=id=>el(id).click();
+  const key=(id,type)=>el(id).dispatchEvent(new w.KeyboardEvent(type,{key:' ',code:'Space',bubbles:true,cancelable:true}));
+  const range=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new w.Event('input',{bubbles:true}));};
+  const arrow=(id,name,times)=>{for(let i=0;i<times;i++)el(id).dispatchEvent(new w.KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true}));};
+  async function waitFor(condition,label,timeout=5000){const end=performance.now()+timeout;while(!condition()){if(performance.now()>end)throw Error(label);await sleep(5);}}
+  let record=null;
+  const success=F.success.bind(F),sound=F.sound.bind(F),emphasize=F.emphasize.bind(F),show=F.showNotice.bind(F);
+  F.success=(id,message)=>{if(!F.completed.has(id))record={id,goalAt:performance.now(),readyAt:id==='incline'?null:performance.now()};return success(id,message);};
+  F.sound=()=>{if(record)record.soundAt=performance.now();return sound();};
+  F.emphasize=id=>{
+   const promise=emphasize(id),current=record;current.visualAt=performance.now();
+   if(id==='incline')Promise.allSettled(el('incline-rest-visual').getAnimations().filter(a=>a.animationName==='crate-settle').map(a=>a.finished)).then(()=>current.readyAt=performance.now());
+   return promise;
+  };
+  F.showNotice=(...args)=>{if(args[1]==='success'&&record){record.shownAt=performance.now();record.shownState=JSON.stringify(E[record.id].state);}return show(...args);};
+  F.prepare();await sleep(80);
+  for(const setup of ['lever','pulley-fixed','pulley-system','gears','incline']){
+   const id=setup.startsWith('pulley')?'pulley':setup;click('tab-'+id);click(id+'-reset');record=null;
+   if(id==='lever'){range('lever-pivot-input',500);key('lever-press','keydown');}
+   if(id==='pulley'){click(setup==='pulley-system'?'pulley-block':'pulley-fixed');arrow('pulley-handle','ArrowDown',setup==='pulley-system'?20:10);}
+   if(id==='gears')click('gears-turn');
+   if(id==='incline'){range('incline-length',1.8);key('incline-push','keydown');}
+   if(id==='lever'||id==='gears'||id==='incline'){
+    await sleep(100);assert(el('discovery-card').hidden&&!F.completed.has(id),setup+': no card while primary movement is unfinished');
+   }
+   await waitFor(()=>F.completed.has(id),setup+': actual success not reached');
+   if(id==='lever')key('lever-press','keyup');
+   if(id==='incline')key('incline-push','keyup');
+   const current=record,pose=JSON.stringify(E[id].state);
+   assert(Math.abs(current.soundAt-current.goalAt)<30&&Math.abs(current.visualAt-current.goalAt)<30,setup+': original audio and visuals start immediately');
+   await sleep(120);assert(el('discovery-card').hidden,setup+': leaves an initial unobstructed observation interval');
+   await waitFor(()=>current.shownAt!==undefined,setup+': card did not appear');
+   const delay=current.shownAt-current.readyAt;
+   assert(delay>=200&&delay<=400,setup+': card appears 200–400 ms after the result is ready');
+   assert(current.shownState===pose,setup+': card follows the final mechanical pose');
+   if(id==='gears')assert(E.gears.state.target===null,setup+': commanded rotation has ended');
+   if(id==='incline')assert(el('incline-rest-visual').getAnimations().every(a=>a.playState!=='running'),setup+': the crate has settled before the card');
+   if(id==='pulley')assert(el('pulley-height').textContent==='1.00',setup+': both devices reach the actual target height');
+   timings.push({setup,readyToCardMs:Math.round(delay),goalToCardMs:Math.round(current.shownAt-current.goalAt),audioDelayMs:Math.round(current.soundAt-current.goalAt)});
+   el('discovery-card').querySelector('.discovery-close').click();assert(el('discovery-card').hidden&&JSON.stringify(E[id].state)===pose,setup+': close preserves the result');
+  }
+  // Observe a real commanded gear turn which continues beyond the first full circle.
+  click('tab-gears');click('gears-reset');arrow('gears-driver','ArrowRight',6);click('gears-turn');
+  await waitFor(()=>F.completed.has('gears'),'Partial-start gear turn did not cross a full circle');
+  await sleep(350);assert(E.gears.state.target!==null&&el('discovery-card').hidden,'No premature card while the gear button is still moving the mechanism');
+  await waitFor(()=>E.gears.state.target===null,'Extended commanded rotation did not stop');
+  const rotationEnded=performance.now();await waitFor(()=>!el('discovery-card').hidden,'No card after extended rotation');
+  assert(performance.now()-rotationEnded>=200&&performance.now()-rotationEnded<=400,'Extended rotation also gets a prompt card after stopping');
+  // Pending ordinary delay, pending settling animation, and late callbacks.
+  click('tab-pulley');arrow('pulley-handle','ArrowDown',10);await sleep(80);click('pulley-reset');await sleep(450);
+  assert(el('discovery-card').hidden&&!F.pendingSuccess,'Reset cancels a pending 300 ms card');
+  arrow('pulley-handle','ArrowDown',10);await sleep(80);click('tab-gears');await sleep(450);
+  assert(el('discovery-card').hidden&&!F.pendingSuccess,'Tab change cancels the old experiment card');
+  click('tab-incline');range('incline-length',1.8);arrow('incline-box','ArrowUp',12);await sleep(80);click('tab-pulley');await sleep(1050);
+  assert(el('discovery-card').hidden&&!F.pendingSuccess,'Old settling completion cannot reopen a card after a tab change');
+  arrow('pulley-handle','ArrowDown',10);await sleep(80);d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await sleep(450);
+  assert(el('discovery-card').hidden&&!F.pendingSuccess,'Esc cancels pending feedback without reopening');
+  assert(errors.length===0,'No JavaScript errors during focused timing checks');
+  document.body.dataset.status='passed';document.getElementById('results').textContent=JSON.stringify({passed:checks.length,timings,errors});
+ }catch(error){document.body.dataset.status='failed';document.getElementById('results').textContent=JSON.stringify({passed:checks.length,error:String(error),timings,errors});}
+};
+</script>

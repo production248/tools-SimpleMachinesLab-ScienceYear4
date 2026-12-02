@@ -1,0 +1,12 @@
+{
+  "name": "simple-machines-lab-science-year4",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A trilingual, local-first SJKC Year 4 simple machines laboratory",
+  "scripts": {
+    "start": "node scripts/serve.cjs",
+    "test": "node --test tests/physics.test.cjs tests/content.test.cjs",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": { "@playwright/test": "1.51.1" }
+}

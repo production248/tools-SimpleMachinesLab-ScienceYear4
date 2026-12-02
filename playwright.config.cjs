@@ -1,0 +1,3 @@
+﻿const {defineConfig}=require('@playwright/test');
+const node=process.execPath;
+module.exports=defineConfig({testDir:'./tests',testMatch:'browser.spec.cjs',timeout:30000,fullyParallel:false,workers:1,reporter:[['list'],['json',{outputFile:'test-results/browser-results.json'}]],use:{baseURL:'http://127.0.0.1:8765',headless:true,launchOptions:{executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'},screenshot:'only-on-failure'},webServer:[{command:`"${node}" scripts/serve.cjs`,url:'http://127.0.0.1:8765',reuseExistingServer:true},{command:`"${node}" scripts/serve.cjs`,port:8766,env:{PORT:'8766',SITE_PREFIX:'/tools-SimpleMachinesLab-ScienceYear4'},reuseExistingServer:true}]});

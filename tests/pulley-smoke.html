@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pulley focused smoke test</title>
+<p>Open this file in Chrome with --allow-file-access-from-files to test the existing lab without Node or dependencies.</p>
+<pre id="results">Running…</pre>
+<iframe id="lab" src="../index.html" width="1200" height="900" title="Lab under test"></iframe>
+<script>
+'use strict';
+const checks=[],errors=[],sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const assert=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
+document.getElementById('lab').onload=async function(){
+ try{
+  const w=this.contentWindow,d=w.document,p=w.LabExperiments.pulley;
+  w.addEventListener('error',event=>errors.push(event.message));
+  const el=id=>d.getElementById(id),text=id=>el(id).textContent;
+  const click=id=>el(id).click();
+  const pull=times=>{for(let i=0;i<times;i++)el('pulley-handle').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));};
+  const highlighted=id=>el(id).classList.contains('pulley-reading-highlight')&&w.getComputedStyle(el(id)).animationName==='pulley-reading-pulse';
+  async function card(){for(let i=0;i<120&&el('discovery-card').hidden;i++)await sleep(25);assert(!el('discovery-card').hidden,'Success card appears after successful movement');}
+  click('tab-pulley');
+  assert(text('pulley-required')==='100'&&text('pulley-pull')==='0.00'&&text('pulley-height')==='0.00','Fixed setup starts at 100 N and zero actual movement');
+  assert(text('pulley-status').includes('目标提升 1 m')&&text('pulley-status').includes('100 N')&&text('pulley-status').includes('拉绳 1 m'),'Fixed comparison states target values rather than current movement');
+  click('pulley-block');
+  assert(text('pulley-required')==='50'&&highlighted('pulley-required'),'Switching to the system highlights 50 N');
+  assert(text('pulley-status').includes('目标提升 1 m')&&text('pulley-status').includes('50 N')&&text('pulley-status').includes('拉绳 2 m'),'System comparison uses the model target: 50 N, 2 m rope, 1 m lift');
+  pull(4);
+  assert(text('pulley-pull')==='0.40'&&text('pulley-height')==='0.20','System readouts update live at an intermediate position');
+  el('pulley-pull-button').dispatchEvent(new w.KeyboardEvent('keydown',{key:' ',code:'Space',bubbles:true,cancelable:true}));
+  const before=p.state.pull;p.tick(.5);
+  el('pulley-pull-button').dispatchEvent(new w.KeyboardEvent('keyup',{key:' ',code:'Space',bubbles:true,cancelable:true}));
+  assert(Math.abs(p.state.pull-before-.35)<1e-8&&!p.state.pulling,'Existing hold control advances using the unchanged speed and releases');
+  click('pulley-reset');
+  assert(p.state.segments===2&&p.state.pull===0&&p.readings.every(node=>!node.classList.contains('pulley-reading-highlight')),'Reset preserves the selected system and clears transient highlights');
+  click('pulley-fixed');
+  assert(text('pulley-required')==='100'&&highlighted('pulley-required'),'Switching back highlights 100 N');
+  pull(10);
+  assert(text('pulley-pull')==='1.00'&&text('pulley-height')==='1.00','Fixed pulley: 1 m rope lifts 1 m');
+  assert(highlighted('pulley-pull')&&highlighted('pulley-height'),'Reaching the target highlights both actual distances');
+  await card();
+  assert(el('discovery-card').querySelector('.discovery-message').textContent==='原来定滑轮可以改变施力方向！向下拉绳，重物就会向上升。','Fixed success explanation matches the actual setup');
+  const fixed=p.state.pull;el('discovery-card').querySelector('.discovery-close').click();
+  assert(el('discovery-card').hidden&&p.state.pull===fixed,'Existing close button preserves the result');
+  click('pulley-block');pull(19);
+  assert(text('pulley-pull')==='1.90'&&text('pulley-height')==='0.95'&&!w.LabFeedback.completed.has('pulley'),'System still needs the full 2 m pull to reach the goal');
+  pull(1);
+  assert(text('pulley-pull')==='2.00'&&text('pulley-height')==='1.00','Pulley system: 2 m rope lifts 1 m');
+  assert(highlighted('pulley-pull')&&highlighted('pulley-height'),'System target highlights both distances');
+  await card();
+  assert(el('discovery-card').querySelector('.discovery-message').textContent==='原来滑轮组可以省一半的力，但需要拉两倍长的绳子！','System success explanation matches the actual setup');
+  await Promise.allSettled(p.readings.flatMap(node=>node.getAnimations()).map(animation=>animation.finished));
+  await sleep(20); // Allow the existing animationend handlers to clear the classes.
+  assert(!el('pulley-required').classList.contains('pulley-reading-highlight')&&!el('pulley-pull').classList.contains('pulley-reading-highlight'),'Highlights end after their finite animation');
+  pull(1);assert(!el('pulley-pull').classList.contains('pulley-reading-highlight'),'Holding at the goal does not repeat the distance highlight');
+  const stable=JSON.stringify(p.state);
+  for(const language of ['ms','en','zh']){
+   d.querySelector('[data-lang="'+language+'"]').click();
+   assert(JSON.stringify(p.state)===stable&&!/[{}]/.test(text('pulley-status'))&&text('pulley-status').includes('50 N')&&text('pulley-status').includes('2 m'),'Comparison stays in sync without resetting state: '+language);
+   assert(el('discovery-card').querySelector('.discovery-message').textContent===w.LabContent.t('pulleyBlockSuccess'),'Visible success translates correctly: '+language);
+  }
+  for(const key of ['pulleyFixedReady','pulleyBlockReady','pulleyFixedSuccess','pulleyBlockSuccess'])assert(['zh','ms','en'].every(language=>w.LabContent.strings[key][language].trim()),'Three complete translations: '+key);
+  click('pulley-reset');
+  assert(p.state.pull===0&&el('discovery-card').hidden,'Reset clears the success card');
+  pull(20);assert(w.LabFeedback.completed.has('pulley')&&highlighted('pulley-pull'),'Reset permits a fresh completion and distance highlight');
+  assert(errors.length===0,'No JavaScript errors during targeted interactions');
+  document.body.dataset.status='passed';document.getElementById('results').textContent=JSON.stringify({passed:checks.length,checks,errors});
+ }catch(error){document.body.dataset.status='failed';document.getElementById('results').textContent=JSON.stringify({passed:checks.length,error:String(error),checks,errors});}
+};
+</script>

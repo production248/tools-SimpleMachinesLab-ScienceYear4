@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffc129">
+  <meta name="description" content="适合马来西亚华小四年级的三语互动科学实验室：动手探索杠杆、滑轮、齿轮与斜面。">
+  <title>杠杆与简单机械实验室</title>
+  <link rel="icon" href="assets/lab-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand"><img class="brand-icon" src="assets/lab-icon.svg" width="62" height="62" alt=""><div><h1 data-i18n="title">杠杆与简单机械实验室</h1><p data-i18n="subtitle">动手试一试，发现机械的秘密。</p></div></div>
+      <div class="top-actions">
+        <button id="sound-toggle" class="sound-button" type="button" aria-pressed="true"><span id="sound-icon" aria-hidden="true">♪</span> <span id="sound-label">声音开</span></button>
+        <div class="language-switch" role="group" aria-label="Language / Bahasa / 语言">
+          <button type="button" data-lang="ms" lang="ms" aria-pressed="false">BM</button><button type="button" data-lang="zh" lang="zh-CN" class="active" aria-pressed="true">中文</button><button type="button" data-lang="en" lang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+    </header>
+    <nav class="mode-tabs" role="tablist" aria-label="实验 / Eksperimen / Experiments">
+      <button id="tab-lever" class="activity-tab active" role="tab" aria-selected="true" aria-controls="panel-lever" data-tab="lever"><svg aria-hidden="true" viewBox="0 0 52 45"><path d="M7 28L46 16" stroke="#99602c" stroke-width="9" stroke-linecap="round"/><path d="M23 38L31 21L39 38Z" fill="#e98e32" stroke="#5a2c0c" stroke-width="2"/><rect x="34" y="3" width="15" height="14" rx="3" fill="#96aea3" stroke="#5a2c0c" stroke-width="2"/></svg><span data-i18n="leverTab">杠杆实验</span></button>
+      <button id="tab-pulley" class="activity-tab" role="tab" aria-selected="false" aria-controls="panel-pulley" tabindex="-1" data-tab="pulley"><svg aria-hidden="true" viewBox="0 0 52 45"><path d="M5 4H47M26 4V11M14 21V39M38 21V35" stroke="#986432" stroke-width="4"/><circle cx="26" cy="21" r="12" fill="#f6bc50" stroke="#5a2c0c" stroke-width="3"/><circle cx="26" cy="21" r="4" fill="#fffaf0"/><path d="M7 36H21V44H7" fill="#a4bca8" stroke="#5a2c0c" stroke-width="2"/></svg><span data-i18n="pulleyTab">滑轮实验</span></button>
+      <button id="tab-gears" class="activity-tab" role="tab" aria-selected="false" aria-controls="panel-gears" tabindex="-1" data-tab="gears"><svg aria-hidden="true" viewBox="0 0 52 45"><g fill="#e6aa45" stroke="#5a2c0c" stroke-width="2"><path d="M17 4L23 5L24 11L30 14L29 20L24 23L23 29L17 31L13 26L7 26L4 20L7 15L7 9L13 8Z"/><path d="M38 20L43 22L43 27L48 30L46 35L41 36L39 41L34 39L33 34L29 31L31 26L36 25Z"/></g><circle cx="17" cy="18" r="5" fill="#fffaf0"/><circle cx="38" cy="31" r="3" fill="#fffaf0"/></svg><span data-i18n="gearsTab">齿轮实验</span></button>
+      <button id="tab-incline" class="activity-tab" role="tab" aria-selected="false" aria-controls="panel-incline" tabindex="-1" data-tab="incline"><svg aria-hidden="true" viewBox="0 0 52 45"><path d="M4 38L45 13V38Z" fill="#ddab69" stroke="#5a2c0c" stroke-width="2"/><path d="M2 39H49" stroke="#5a2c0c" stroke-width="3"/><rect x="23" y="9" width="17" height="16" rx="2" transform="rotate(-31 31 17)" fill="#9eb8a5" stroke="#5a2c0c" stroke-width="2"/></svg><span data-i18n="inclineTab">斜面实验</span></button>
+    </nav>
+    <main id="workspace" class="workspace"></main>
+    <footer class="page-footer"><span data-i18n="footer">四年级科学 · 第十课：机械</span><button id="teacher-button" class="teacher-button" type="button"><span aria-hidden="true">▤</span> <span data-i18n="teacher">教师指南</span></button></footer>
+  </div>
+  <dialog id="teacher-dialog" class="teacher-dialog" aria-labelledby="guide-title"><div class="dialog-heading"><h2 id="guide-title" data-i18n="teacher">教师指南</h2><form method="dialog"><button type="submit" class="dialog-close" data-i18n-aria="close" aria-label="关闭">×</button></form></div><div id="guide-content"></div><form method="dialog"><button type="submit" class="primary-button" data-i18n="back">返回实验</button></form></dialog>
+  <script src="js/content.js"></script><script src="js/physics.js"></script><script src="js/feedback.js"></script><script src="js/scene.js"></script><script src="js/experiments/lever.js"></script><script src="js/experiments/gears.js"></script><script src="js/experiments/incline.js"></script><script src="js/experiments/pulley.js"></script><script src="js/app.js"></script>
+</body>
+</html>

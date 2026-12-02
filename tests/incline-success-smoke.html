@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Incline success baseline checks</title>
+<pre id="results">Running…</pre>
+<iframe id="lab" src="../index.html" width="1200" height="900" title="Lab under test"></iframe>
+<script>
+'use strict';
+const checks=[],trials=[],errors=[],sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const assert=(value,label)=>{if(!value)throw Error(label);checks.push(label);};
+document.getElementById('lab').onload=async function(){
+ try{
+  const w=this.contentWindow,d=w.document,p=w.LabExperiments.incline,F=w.LabFeedback;
+  w.addEventListener('error',event=>errors.push(event.message));
+  const el=id=>d.getElementById(id),click=id=>el(id).click();
+  const range=length=>{el('incline-length').value=length;el('incline-length').dispatchEvent(new w.Event('input',{bubbles:true}));};
+  const arrow=()=>el('incline-box').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true,cancelable:true}));
+  const expected=length=>length===3?'inclineDefaultSuccess':length<3?'inclineShortSuccess':'inclineLongSuccess';
+  const chinese={inclineShortSuccess:'成功了！斜面比较短，坡度比较陡，需要较大的推力。',inclineDefaultSuccess:'成功了！箱子到达平台了。换一种斜面长度，再比较所需推力吧！',inclineLongSuccess:'你发现了吗？斜面越长，所需推力越小，但移动距离越长！'};
+  let shown=0;const show=F.showNotice.bind(F);F.showNotice=(...args)=>{if(args[0]==='incline'&&args[1]==='success')shown++;return show(...args);};
+  async function card(){const deadline=performance.now()+2500;while(el('discovery-card').hidden){if(performance.now()>deadline)throw Error('Missing success card');await sleep(10);}}
+  click('tab-incline');F.prepare();await sleep(80);
+  assert(!d.querySelector('#incline-discoveries,#incline-results,#panel-incline table'),'The result recording area and table are removed');
+  assert(!('records' in p)&&typeof p.recordResult==='undefined'&&typeof p.renderRecords==='undefined','No dedicated recording or sorting state remains');
+  assert([...d.querySelector('#panel-incline .experiment-area').children].map(node=>node.className).join('|')==='instruction|stage|stage-note','The original compact experiment layout is restored');
+  const groups=[[1.8,2,3,3.7,4.5],[4.5,2],[1.8,3.7,2.3],[3,2,3]];
+  for(const lengths of groups){
+   click('incline-reset');
+   for(const length of lengths){
+    d.querySelector('[data-lang="zh"]').click();range(length);const key=expected(length),beforeShown=shown,beforeSound=F.playCount;
+    assert(p.state.length===length&&p.state.distance===0&&el('discovery-card').hidden,'A new trial starts cleanly at '+length+' m');
+    arrow();assert(p.state.distance<length&&!F.completed.has('incline')&&el('discovery-card').hidden,'No premature success before reaching the platform: '+length+' m');
+    for(let i=0;i<Math.ceil(length/.15)+1;i++)arrow();await card();
+    assert(p.state.distance>=length-.00001&&p.successKey()===key,'Current length selects the right success branch: '+length+' m');
+    assert(el('discovery-card').querySelector('.discovery-message').textContent===chinese[key],'Exact requested Chinese success text: '+length+' m');
+    assert(shown===beforeShown+1&&F.playCount===beforeSound+1,'Exactly one card and one original sound per trial: '+length+' m');
+    const state=JSON.stringify(p.state);
+    for(const language of ['ms','en','zh']){
+     d.querySelector('[data-lang="'+language+'"]').click();
+     assert(el('discovery-card').querySelector('.discovery-message').textContent===w.LabContent.t(key)&&JSON.stringify(p.state)===state,'Matching translation without changing the trial: '+length+' m, '+language);
+    }
+    el('discovery-card').querySelector('.discovery-close').click();
+    assert(el('discovery-card').hidden&&JSON.stringify(p.state)===state,'The close button preserves the successful result: '+length+' m');
+    arrow();assert(el('discovery-card').hidden&&!F.pendingSuccess&&shown===beforeShown+1&&F.playCount===beforeSound+1,'A completed round cannot reopen or replay sound: '+length+' m');
+    trials.push({length,key});
+   }
+  }
+  click('incline-reset');
+  for(const length of [3-1e-9,3+1e-9,3-1e-5,3+1e-5]){
+   p.state.length=length;const key=Math.abs(length-3)<1e-6?'inclineDefaultSuccess':length<3?'inclineShortSuccess':'inclineLongSuccess';
+   assert(p.successKey()===key,'Floating precision near 3.0 m: '+length);
+  }
+  click('incline-reset');assert(p.state.length===3&&p.state.distance===0&&p.successKey()==='inclineDefaultSuccess','Reset retains the original defaults');
+  for(const [length,angle,force] of [[1.8,'33.7','55.6'],[3,'19.5','33.3'],[4.5,'12.8','22.2']]){
+   range(length);assert(el('incline-angle').textContent===angle&&el('incline-required').textContent===force,'Original physics values remain unchanged: '+length+' m');
+  }
+  click('tab-gears');click('tab-incline');assert(p.state.length===3&&p.state.distance===0&&!F.completed.has('incline'),'Tab return keeps the original reset rule');
+  for(const key of Object.keys(chinese))assert(['zh','ms','en'].every(language=>w.LabContent.strings[key][language].trim()),'Complete three-language entry: '+key);
+  assert(!d.querySelector('#incline-discoveries,#incline-results,#panel-incline table'),'No recording UI is recreated after repeated operations');
+  assert(errors.length===0,'No JavaScript errors during the targeted sequence checks');
+  document.body.dataset.status='passed';document.getElementById('results').textContent=JSON.stringify({passed:checks.length,trials,errors});
+ }catch(error){document.body.dataset.status='failed';document.getElementById('results').textContent=JSON.stringify({passed:checks.length,error:String(error),trials,errors});}
+};
+</script>
